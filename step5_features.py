@@ -70,6 +70,12 @@ imb=((bq-sq)/(bq+sq)).ewm(halflife=NH,min_periods=2).mean()                     
 volsurp=np.log(dq.rolling(NH,min_periods=2).sum()/dq.rolling(720*NH,min_periods=240*NH).mean()/NH)   # last-hour $ volume vs 30-day norm
 mktvol=np.log((rq["BTC"]**2).rolling(24*NH,min_periods=12*NH).mean()**0.5/((rq["BTC"]**2).rolling(720*NH,min_periods=240*NH).mean()**0.5))
 Wq=720*NH
+# Milestone 2 additions: minute-level moves sampled at each 15-min bar end (for lead-lag), all past-only
+L1=np.log(mid)
+def at_bar(x):                                       # value at the last minute of each 15-min bar, labelled by bar end
+    y=x.resample(BAR).last(); y.index=y.index+pd.Timedelta(BAR); return y
+d5={c:at_bar(L1[c].diff(5)) for c in L1}             # last 5-minute log return of each coin
+sig_btc=rq["BTC"].rolling(Wq,min_periods=Wq//2).std()
 feats=[]
 for a,b in pairs:
     pid=f"{a}-{b}"
@@ -82,6 +88,13 @@ for a,b in pairs:
         dA=Lq[a]-Lq[a].ewm(halflife=h,min_periods=h).mean(); dB=Lq[b]-Lq[b].ewm(halflife=h,min_periods=h).mean()
         f[f"z{hh}h"]=(dA-beta*dB)/(sig*np.sqrt(h))
     f["last_bar"]=rp/sig                              # most recent 15-min spread move
+    f["last_5m"]=(d5[a]-beta*d5[b])/(sig*np.sqrt(1/3))   # spread move in the last 5 minutes of the bar
+    f["lead_btc"]=rq["BTC"]/sig_btc                   # BTC's last 15-min move: coin A is the more liquid leg, so it reacts first
+    f["lead_btc5"]=d5["BTC"]/(sig_btc*np.sqrt(1/3))   # same, last 5 minutes
+    for hh in (72,168):                               # slower spread gaps for longer-horizon models
+        h=hh*NH
+        dA=Lq[a]-Lq[a].ewm(halflife=h,min_periods=h).mean(); dB=Lq[b]-Lq[b].ewm(halflife=h,min_periods=h).mean()
+        f[f"z{hh}h"]=(dA-beta*dB)/(sig*np.sqrt(h))
     f["imb_diff"]=imb[a]-imb[b]
     f["volsurp_diff"]=volsurp[a]-volsurp[b]
     f["volratio"]=np.log(rp.rolling(24*NH,min_periods=12*NH).std()/sig)   # spread vol today vs 30-day
@@ -90,7 +103,7 @@ for a,b in pairs:
     f["mktvol"]=mktvol
     f["beta"]=beta; f["sig"]=sig
     # target: pair return over the next 4h, starting ONE bar after the signal (execution delay), in units of 4h pair vol
-    for hh in (1,4):
+    for hh in (1,4,8,24):
         n=hh*NH
         f[f"y{hh}h"]=((Lq[a].shift(-n-1)-Lq[a].shift(-1))-beta*(Lq[b].shift(-n-1)-Lq[b].shift(-1)))/(sig*np.sqrt(n))
     f["y"]=f["y4h"]

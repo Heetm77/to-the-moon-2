@@ -33,7 +33,7 @@ for s,l,c,ls,lw in series:
     cs=s.cumsum()*100; ax.plot(cs.index,cs.values,color=c,ls=ls,lw=lw,label=f"{l}: {cs.values[-1]:+.0f}%")
 ax.axhline(0,color="k",lw=0.8); ax.set_ylabel("Cumulative return per unit of pair exposure (%)")
 ax.legend(frameon=False,fontsize=8.5,loc="lower left")
-ax.set_title("FIRST VERSION of the final-slide plot: the spread signal earns before costs, but not after (out-of-sample)",fontsize=10)
+ax.set_title("Milestone 1: the spread signal earns before costs, but not after (out-of-sample)",fontsize=10)
 fig.savefig(f"{FIG}/10_final_plot_v1.png",bbox_inches="tight"); plt.close()
 print(R.round(4).to_string())
 for s,l,*_ in series: print(l, round(s.cumsum().iloc[-1]*100,1))
